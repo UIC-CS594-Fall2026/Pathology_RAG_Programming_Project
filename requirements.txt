@@ -1,0 +1,17 @@
+# CPU-only PyTorch keeps the install small; PLIP inference on a few thousand images is fast enough on CPU.
+# Install torch first:  pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+torch
+torchvision
+transformers>=4.40
+datasets>=2.19
+pillow
+numpy
+pandas
+pymilvus[milvus_lite]>=2.4
+faiss-cpu
+ollama>=0.5
+streamlit
+matplotlib
+tqdm
+pytest
+tabulate
