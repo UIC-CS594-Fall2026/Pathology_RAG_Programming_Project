@@ -1,52 +1,159 @@
-# CS 594: Vector Databases — Programming Project
+# PathVQA RAG: Vector Database + Retrieval-Augmented Generation for Pathology Images
 
-**University of Illinois Chicago | Fall 2026**
+**CS 594: Vector Databases, UIC, Fall 2026 (Instructor: A. Asudeh)**
 
-**Instructor:** A. Asudeh
+📹 **Video demonstration:** _TODO: add Google Drive link ("Anyone with the link" can view)_
 
-**Course website:** https://asudeh.github.io/teaching/archive/cs594fall26
+> ⚠️ Research / education prototype. Not a medical device. Outputs are generated from descriptions of *similar
+> textbook cases* and are **not** a diagnosis of the query image.
 
-## Project: VectorDB + RAG for Pathology
+---
 
-Pathology images contain rich visual information but often have limited descriptive metadata.
+## 1. Team
 
-The goal of this programming project is to investigate whether existing image descriptions, combined with vector similarity search and retrieval-augmented generation (RAG), can provide useful descriptive information about pathology images.
+| Member | Contributions |
+|---|---|
+| **Vipul Patil** (solo) | Problem framing and all design decisions (QA→sentence descriptions; train-in-DB / test-for-eval split; one vector per unique image; PLIP joint image+text space; Milvus Lite as the app DB plus FAISS for the index comparison; FLAT/HNSW/IVF; k = 5 vs 10; qwen3 4B vs 8B selectable in the UI; strict "NOT FOUND" guardrail with similar-case warnings; held-out QA as the end-to-end evaluation; Streamlit UI), running and checking experiments, review of all code, documentation and video. Implementation was written with Claude Code from these decisions (with instructor permission); see [AI_USAGE.md](AI_USAGE.md). |
 
-Students will develop a system that integrates vector embeddings, vector database retrieval, and RAG to explore this question.
+## 2. Project description
 
-## Suggested Resources
+Pathology images carry rich visual information but rarely come with descriptive text. This project asks:
+**can we produce useful descriptive information about an undescribed pathology image by finding visually similar
+images that *do* have descriptions, and letting an LLM summarise only what those similar cases say?**
 
-**Dataset: PathVQA**
+The system:
 
-- 4,998 pathology images
-- 32,799 question-answer pairs
-- Derived from pathology textbooks and the Pathology Education Informational Resource (PEIR)
+1. builds a text description for every training image from its PathVQA question–answer pairs,
+2. embeds images and descriptions with **PLIP** (pathology CLIP) into one 512-d space,
+3. stores them in a **Milvus Lite** vector database (HNSW, cosine),
+4. for a query image (or text), retrieves the top-k similar cases,
+5. asks a local LLM (**qwen3 4B or 8B via Ollama**) to describe findings or answer a question using **only**
+   those cases, answering `NOT FOUND` instead of guessing,
+6. shows the similar cases, their similarity scores, and safety warnings in a **Streamlit** app.
 
-Dataset: https://huggingface.co/datasets/flaviagiammarino/path-vqa
+Main functionality: image→image search, text→image (cross-modal) search, text→description search,
+"describe from similar cases", "ask a question", model and k selection, weak-match warnings.
 
-**Embedding model: PLIP**
+## 3. Dataset and assumptions
 
-Pathology Language-Image Pretraining (PLIP) is a candidate model for generating pathology image embeddings.
+**PathVQA** ([flaviagiammarino/path-vqa](https://huggingface.co/datasets/flaviagiammarino/path-vqa)): pathology
+images from textbooks and PEIR, each with several QA pairs (yes/no and open-ended).
 
-Repository: https://github.com/pathologyfoundation/plip
+| | QA rows | unique images | role |
+|---|---|---|---|
+| train | 19,654 | **2,599** | inserted into the vector DB (images + descriptions) |
+| test | 6,719 | **858** | queries for evaluation; QA pairs kept in `data/test_qa.json`, **never inserted** |
+| validation | 6,259 | 832 | not used |
 
-These resources are recommended starting points. The implementation design and evaluation methodology should be documented by each team.
+Assumptions and data decisions:
+- **No captions exist**, so a description = the image's QA pairs rewritten as sentences by deterministic rules
+  (`src/pathrag/describe.py`), e.g. `is the lesion malignant? → no` becomes *"The lesion is not malignant."*.
+  Questions no rule covers become *"Question? Answer."* so no information is lost or invented.
+  Median: 7 sentences / 296 characters per image.
+- **One vector per unique image.** PathVQA repeats each image once per question; rows are grouped by the MD5 of the
+  image bytes so an image cannot fill the top-k with copies of itself.
+- **Leakage check:** 0 test images are byte-identical to a train image, but **22 are near-duplicates**
+  (PLIP cosine ≥ 0.98 to a train image). They are excluded from evaluation.
+- The test image's own QA pairs are the ground truth; the system only ever sees *other* images' descriptions.
 
-## Project Documentation
+## 4. System architecture
 
-Each team should update this README with:
+```
+                       OFFLINE (scripts 01-02)
+PathVQA train ──group by image──► QA pairs ──rules──► description sentences ──PLIP text──► mean ─► text_vec ┐
+        │                                                                                                  ├─► Milvus Lite
+        └────────────── unique images ──────────────────────────────────────PLIP image──────► image_vec ┘    collection
+                                                                                                             (HNSW, COSINE)
+                       ONLINE (app / eval)
+query image ──PLIP image──┐                                        top-k cases ──► guard-railed prompt ──► qwen3 (Ollama)
+query text  ──PLIP text───┴─► search image_vec or text_vec ──────►  + scores    ──► weak-match check     ──► answer / NOT FOUND
+                                                                                                          ──► Streamlit UI
+```
 
-- Team members and responsibilities
-- System architecture and implementation choices
-- Installation instructions and dependencies
-- Instructions for running the system
-- Evaluation methodology and experimental results
-- Known limitations
+Details: [docs/architecture.md](docs/architecture.md).
 
-## Academic Integrity and LLM Usage
+## 5. Implementation details
 
-All submitted work must be original.
+| Component | Choice | Why |
+|---|---|---|
+| Embedder | PLIP `vinid/plip` (CLIP ViT-B/32 fine-tuned on pathology image–text pairs), 512-d, L2-normalised | pathology-specific; images and text share one space, so text queries work too |
+| Description vector | mean of per-sentence PLIP text vectors, renormalised | CLIP text input is capped at 77 tokens; one long string would silently drop most sentences |
+| Vector DB (app) | **Milvus Lite** (`pymilvus` 3.0, `milvus-lite` 3.2), one collection, two vector fields | real vector DB with schema, metadata fields and ANN indexes, runs from a local file |
+| Index (app) | HNSW, M=16, efConstruction=200, ef=64, COSINE | recall@10 = 0.9999 vs exact search in our benchmark |
+| Index comparison | **FAISS** (Flat / HNSW / IVF-Flat) and **Milvus Lite** (FLAT / HNSW / IVF_FLAT) | see the effect of approximate search on recall and latency |
+| LLM | `qwen3:4b-instruct` and `qwen3:8b` via Ollama, temperature 0, thinking disabled | local, free, selectable in the UI |
+| Guardrail | system prompt: use only the reference cases, no outside knowledge, reply exactly `NOT FOUND` when unsupported, short answers; UI warning banner; weak-match warning when the top-1 similarity is below the 5th percentile of real test queries | healthcare domain: abstaining is better than a confident wrong answer |
+| UI | Streamlit | quick interactive demo |
 
-Students must explicitly document how they used LLMs. LLMs may be used to understand concepts, locate and understand papers, and assist with syntax-level issues. LLM-generated algorithm designs and vibe coding are not permitted.
+Milvus schema: `id` INT64 (PK), `image_vec` FLOAT_VECTOR(512), `text_vec` FLOAT_VECTOR(512), `description` VARCHAR,
+`image_path` VARCHAR, `split` VARCHAR, `n_qa` INT64.
 
-Refer to the course syllabus and slides for the complete academic integrity and late-submission policies.
+Code layout:
+
+```
+src/pathrag/   config.py  describe.py  data.py  embed.py  milvus_store.py  llm.py  rag.py
+scripts/       01_prepare_data.py  02_build_index.py  03_benchmark_retrieval.py  04_eval_rag.py  05_make_plots.py
+app/           streamlit_app.py
+tests/         unit tests for the QA→sentence rules and answer scoring
+results/       all numbers and figures reported below
+```
+
+## 6. Installation and execution
+
+Tested on Ubuntu, Python 3.12, CPU for PLIP, a 2 GB NVIDIA GPU for Ollama (optional). About 3 GB of disk
+(dataset cache + images + PLIP); the qwen3 models are 2.5 GB and 5.2 GB.
+
+```bash
+git clone https://github.com/UIC-CS594-Fall2026/Pathology_RAG_Programming_Project.git
+cd Pathology_RAG_Programming_Project
+python3 -m venv .venv && source .venv/bin/activate
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements.txt
+pip install -e .
+
+# LLMs (install Ollama from https://ollama.com first)
+ollama pull qwen3:4b-instruct
+ollama pull qwen3:8b
+
+python scripts/01_prepare_data.py        # download PathVQA, build descriptions + test QA JSON   (~2 min)
+python scripts/02_build_index.py         # PLIP embeddings + Milvus Lite collection               (~6 min on CPU)
+python scripts/03_benchmark_retrieval.py # FAISS vs Milvus index benchmark + retrieval quality    (~1 min)
+python scripts/04_eval_rag.py            # end-to-end RAG eval (resumable)                         (~2 h on our hardware)
+python scripts/05_make_plots.py          # figures in results/
+pytest                                   # unit tests
+
+streamlit run app/streamlit_app.py       # the demo UI
+```
+
+Notes:
+- Milvus Lite allows **one process per DB file**. Stop the Streamlit app before running scripts 02/04, and vice versa.
+- Configuration lives in `src/pathrag/config.py`; paths, the PLIP model, the Milvus index type and the Ollama host
+  can be overridden with environment variables (`PATHRAG_DATA`, `PATHRAG_MILVUS_DB`, `PATHRAG_MILVUS_INDEX`,
+  `OLLAMA_HOST`, ...).
+- `python scripts/04_eval_rag.py --n-per-type 20 --models qwen3:4b-instruct` gives a quick, smaller run.
+
+## 7. Evaluation
+
+Full methodology, tables and discussion: [docs/evaluation.md](docs/evaluation.md).
+
+**Headline results**
+
+- **Retrieval finds relevant cases.** For 67% of test images, at least one held-out open-ended answer appears in
+  the descriptions of the top-5 PLIP neighbours (random neighbours: 20%). At k=10: 74% vs 36%.
+- **Approximate indexes cost almost nothing at this scale.** HNSW reaches recall@10 ≥ 0.998 with ef ≥ 32 in
+  both FAISS and Milvus Lite; IVF is sensitive to `nprobe` (0.47–0.56 at nprobe=1, ≥ 0.98 at nprobe=16).
+- **The guardrail holds.** With no retrieved context the LLM answered `NOT FOUND` for 100% of the questions.
+- End-to-end RAG answer accuracy for 4B vs 8B and k=5 vs k=10: see [docs/evaluation.md](docs/evaluation.md#3-end-to-end-rag-evaluation).
+
+![retrieval](results/retrieval_answer_recall.png)
+![index benchmark](results/index_benchmark.png)
+
+**Limitations (summary):** descriptions are built from QA pairs, not real captions; PathVQA questions are often
+image-specific, so neighbours rarely support a yes/no answer and the strict guardrail lowers coverage; PLIP
+text→image matching is weak compared with text→text; the dataset is small (2.6k vectors), so the index
+benchmark says little about large-scale behaviour; string-match scoring of open answers misses synonyms; the
+LLM runs mostly on CPU here. See [docs/evaluation.md](docs/evaluation.md#5-limitations).
+
+## 8. AI usage disclosure
+
+See [AI_USAGE.md](AI_USAGE.md).
