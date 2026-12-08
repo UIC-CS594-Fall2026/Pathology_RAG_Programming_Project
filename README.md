@@ -13,7 +13,7 @@
 
 | Member | Contributions |
 |---|---|
-| **Vipul Patil** (solo) | Problem framing and all design decisions (QA→sentence descriptions; train-in-DB / test-for-eval split; one vector per unique image; PLIP joint image+text space; Milvus Lite as the app DB plus FAISS for the index comparison; FLAT/HNSW/IVF; k = 5 vs 10; qwen3 4B vs 8B selectable in the UI; strict "NOT FOUND" guardrail with similar-case warnings; held-out QA as the end-to-end evaluation; Streamlit UI), running and checking experiments, review of all code, documentation and video. Implementation was written with Claude Code from these decisions (with instructor permission); see [AI_USAGE.md](AI_USAGE.md). |
+| **Vipul Patil** (solo) | All design, experiments, evaluation, documentation and the video; code implemented with Claude Code from my design ([AI_USAGE.md](AI_USAGE.md)). |
 
 ## 2. Project description
 
