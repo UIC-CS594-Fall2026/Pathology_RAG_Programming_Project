@@ -1,0 +1,7 @@
+{
+  "train_rows": 19654,
+  "train_unique_images": 2599,
+  "test_rows": 6719,
+  "test_unique_images": 858,
+  "test_exact_dups_in_train": 0
+}

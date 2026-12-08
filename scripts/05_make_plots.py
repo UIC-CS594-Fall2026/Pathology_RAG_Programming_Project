@@ -47,7 +47,7 @@ def answer_recall_plot():
 
 
 def rag_plot():
-    s = pd.read_csv(R / "rag_summary.csv")
+    s = pd.read_csv(R / "rag_summary_subset40.csv")  # same 80 questions for both models
     fig, axes = plt.subplots(1, 2, figsize=(12, 4))
     for ax, qtype in zip(axes, ["yes_no", "open"]):
         d = s[s.type == qtype].copy()
@@ -59,7 +59,7 @@ def rag_plot():
                color="#2a6fdb")
         ax.set_xticks(list(x)); ax.set_xticklabels(d.label, fontsize=7)
         ax.set_ylim(0, 1); ax.grid(axis="y", alpha=.3); ax.legend(fontsize=8)
-        ax.set_title(f"{qtype} questions (n={int(d.n.max())})")
+        ax.set_title(f"{qtype} questions (shared subset, n={int(d.n.max())})")
     fig.tight_layout()
     fig.savefig(R / "rag_results.png", dpi=150)
 

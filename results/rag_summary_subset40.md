@@ -1,0 +1,16 @@
+| model             | condition   | type   |   n |   coverage |   accuracy_all |   accuracy_answered |   latency_s |   contains_all |   contains_answered |   token_f1_all |   gold_in_context |
+|:------------------|:------------|:-------|----:|-----------:|---------------:|--------------------:|------------:|---------------:|--------------------:|---------------:|------------------:|
+| qwen3:4b-instruct | no_context  | open   |  40 |      0     |          0     |             nan     |       0.502 |          0     |             nan     |          0     |             nan   |
+| qwen3:4b-instruct | random_k5   | open   |  40 |      0.65  |          0     |               0     |       5.112 |          0.025 |               0.038 |          0.01  |               0.1 |
+| qwen3:4b-instruct | rag_k5      | open   |  40 |      0.875 |          0.1   |               0.114 |      21.952 |          0.275 |               0.314 |          0.218 |               0.5 |
+| qwen3:4b-instruct | rag_k10     | open   |  40 |      0.675 |          0.175 |               0.259 |      26.196 |          0.225 |               0.333 |          0.204 |               0.6 |
+| qwen3:8b          | no_context  | open   |  40 |      0     |          0     |             nan     |       1.054 |          0     |             nan     |          0     |             nan   |
+| qwen3:8b          | rag_k5      | open   |  40 |      0.85  |          0.125 |               0.147 |       8.688 |          0.25  |               0.294 |          0.222 |               0.5 |
+| qwen3:8b          | rag_k10     | open   |  40 |      0.85  |          0.15  |               0.176 |      53.84  |          0.25  |               0.294 |          0.217 |               0.6 |
+| qwen3:4b-instruct | no_context  | yes_no |  40 |      0     |          0     |             nan     |       0.556 |        nan     |             nan     |        nan     |             nan   |
+| qwen3:4b-instruct | random_k5   | yes_no |  40 |      0.125 |          0.125 |               1     |       5.107 |        nan     |             nan     |        nan     |             nan   |
+| qwen3:4b-instruct | rag_k5      | yes_no |  40 |      0.3   |          0.3   |               1     |      14.026 |        nan     |             nan     |        nan     |             nan   |
+| qwen3:4b-instruct | rag_k10     | yes_no |  40 |      0.325 |          0.325 |               1     |      19.516 |        nan     |             nan     |        nan     |             nan   |
+| qwen3:8b          | no_context  | yes_no |  40 |      0     |          0     |             nan     |       1.837 |        nan     |             nan     |        nan     |             nan   |
+| qwen3:8b          | rag_k5      | yes_no |  40 |      0.35  |          0.325 |               0.929 |       8.236 |        nan     |             nan     |        nan     |             nan   |
+| qwen3:8b          | rag_k10     | yes_no |  40 |      0.375 |          0.35  |               0.933 |      26.325 |        nan     |             nan     |        nan     |             nan   |
