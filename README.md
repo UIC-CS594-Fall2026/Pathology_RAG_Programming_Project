@@ -142,17 +142,25 @@ Full methodology, tables and discussion: [docs/evaluation.md](docs/evaluation.md
   the descriptions of the top-5 PLIP neighbours (random neighbours: 20%). At k=10: 74% vs 36%.
 - **Approximate indexes cost almost nothing at this scale.** HNSW reaches recall@10 ≥ 0.998 with ef ≥ 32 in
   both FAISS and Milvus Lite; IVF is sensitive to `nprobe` (0.47–0.56 at nprobe=1, ≥ 0.98 at nprobe=16).
-- **The guardrail holds.** With no retrieved context the LLM answered `NOT FOUND` for 100% of the questions.
-- End-to-end RAG answer accuracy for 4B vs 8B and k=5 vs k=10: see [docs/evaluation.md](docs/evaluation.md#3-end-to-end-rag-evaluation).
+- **The no-context guardrail holds.** Without retrieved cases both LLMs answered `NOT FOUND` for 100% of questions.
+- **End to end (qwen3:4b, 75 yes/no + 75 open test questions):**
+  - yes/no answers are high-precision but low-coverage: 37 of 37 answers correct across k=5 and k=10, but only 23–27% of questions answered, below the "always yes" baseline (57%) on overall accuracy;
+  - open-ended "contains" accuracy is 32% with PLIP neighbours vs 1% with random cases;
+  - k=10 vs k=5 gives fewer but more precise open answers (exact match when answered 29% vs 22%).
+- **qwen3:8b** (shared subset of 40 + 40) was not clearly better than 4B and was much slower.
+- **Main weakness:** given *irrelevant* (random) cases, the 4B model still answered 60% of open questions wrongly instead of abstaining. The prompt guardrail stops answers without evidence but not answers from wrong evidence, so the app adds similarity-based warnings and always shows the cases.
+
+Details: [docs/evaluation.md](docs/evaluation.md#4-end-to-end-rag-evaluation).
 
 ![retrieval](results/retrieval_answer_recall.png)
 ![index benchmark](results/index_benchmark.png)
+![rag results](results/rag_results.png)
 
 **Limitations (summary):** descriptions are built from QA pairs, not real captions; PathVQA questions are often
 image-specific, so neighbours rarely support a yes/no answer and the strict guardrail lowers coverage; PLIP
 text→image matching is weak compared with text→text; the dataset is small (2.6k vectors), so the index
 benchmark says little about large-scale behaviour; string-match scoring of open answers misses synonyms; the
-LLM runs mostly on CPU here. See [docs/evaluation.md](docs/evaluation.md#5-limitations).
+LLM runs mostly on CPU here. See [docs/evaluation.md](docs/evaluation.md#6-limitations).
 
 ## 8. AI usage disclosure
 
