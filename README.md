@@ -58,16 +58,47 @@ Assumptions and data decisions:
 
 ## 4. System architecture
 
-```
-                       OFFLINE (scripts 01-02)
-PathVQA train ──group by image──► QA pairs ──rules──► description sentences ──PLIP text──► mean ─► text_vec ┐
-        │                                                                                                  ├─► Milvus Lite
-        └────────────── unique images ──────────────────────────────────────PLIP image──────► image_vec ┘    collection
-                                                                                                             (HNSW, COSINE)
-                       ONLINE (app / eval)
-query image ──PLIP image──┐                                        top-k cases ──► guard-railed prompt ──► qwen3 (Ollama)
-query text  ──PLIP text───┴─► search image_vec or text_vec ──────►  + scores    ──► weak-match check     ──► answer / NOT FOUND
-                                                                                                          ──► Streamlit UI
+```mermaid
+flowchart TB
+    subgraph OFF["🗂️ OFFLINE: build the database (scripts 01-02)"]
+        direction LR
+        DS[("PathVQA<br/>train split<br/>19,654 QA rows")]
+        GRP["Group rows by image<br/>(MD5 of image bytes)<br/>→ 2,599 unique images"]
+        DESC["QA pairs → sentences<br/>(rule-based, no LLM)"]
+        PI1["PLIP image encoder<br/>→ image_vec 512-d"]
+        PT1["PLIP text encoder<br/>mean of sentence vectors<br/>→ text_vec 512-d"]
+        DS --> GRP
+        GRP -->|images| PI1
+        GRP -->|QA pairs| DESC --> PT1
+    end
+
+    DB[("🗄️ Milvus Lite · collection pathvqa_train<br/>id · image_vec · text_vec · description · image_path<br/>HNSW index · cosine")]
+    TEST[("PathVQA test split<br/>858 images + QA pairs<br/>never in the DB")]
+
+    subgraph ON["⚡ ONLINE: answer a query (Streamlit app / eval)"]
+        direction LR
+        QI["🖼️ Query image"]
+        QT["🔤 Query text"]
+        PE["PLIP encoder<br/>image or text"]
+        SRCH["Top-k search<br/>k = 5 / 10"]
+        CHK["⚠️ Weak-match check<br/>top-1 cosine vs threshold"]
+        LLM["🤖 qwen3 4B / 8B<br/>via Ollama<br/>use only the cases,<br/>else NOT FOUND"]
+        UI["🖥️ Streamlit UI<br/>answer + similar cases<br/>+ warnings"]
+        QI --> PE
+        QT --> PE
+        PE --> SRCH --> CHK --> LLM --> UI
+    end
+
+    OFF ==>|insert vectors + metadata| DB
+    DB <==>|similarity search| ON
+    TEST -.->|queries + ground truth| ON
+
+    classDef store fill:#e8f0fe,stroke:#2a6fdb,color:#000;
+    classDef model fill:#fff4e5,stroke:#e07b39,color:#000;
+    classDef guard fill:#fdecea,stroke:#c62828,color:#000;
+    class DS,DB,TEST store;
+    class PI1,PT1,PE,LLM model;
+    class CHK guard;
 ```
 
 Details: [docs/architecture.md](docs/architecture.md).
