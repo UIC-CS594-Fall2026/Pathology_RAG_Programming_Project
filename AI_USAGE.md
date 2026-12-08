@@ -7,7 +7,6 @@
 | Claude chat (claude.ai, Anthropic) | Claude (model not recorded) | Brainstorming experiment ideas, a build-plan draft, concept questions (PLIP vs CLIP), VS Code setup (1 and 16 Nov 2026) |
 | Claude Code, VS Code extension (Anthropic) | Claude Opus 5.5 | Explaining the assignment requirements, repo and environment setup, writing the code from my design, debugging, running and summarising experiments, documentation drafts, git command suggestions (6–7 Dec 2026) |
 
-The instructor confirmed in class that having Claude Code write code from the student's own design is allowed.
 
 Note: PLIP (`vinid/plip`), Milvus Lite, FAISS, Ollama and qwen3 are components of the system, not tools used to develop it.
 
