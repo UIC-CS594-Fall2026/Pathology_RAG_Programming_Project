@@ -2,10 +2,7 @@
 
 **CS 594: Vector Databases, UIC, Fall 2026 (Instructor: A. Asudeh)**
 
-📹 **Video demonstration:** _TODO: add Google Drive link ("Anyone with the link" can view)_
-
-> ⚠️ Research / education prototype. Not a medical device. Outputs are generated from descriptions of *similar
-> textbook cases* and are **not** a diagnosis of the query image.
+📹 **Video demonstration:** : https://youtu.be/ZqIn-lFWSNk
 
 ---
 
